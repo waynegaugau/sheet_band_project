@@ -1,0 +1,19 @@
+# Virtual environment
+.venv/
+
+# Node.js
+# Node.js
+/sheetmusic_frontend/node_modules/
+/sheetmusic_frontend/build/
+/sheetmusic_frontend/.env.local
+/sheetmusic_frontend/.env.development.local
+/sheetmusic_frontend/.env.test.local
+/sheetmusic_frontend/.env.production.local
+/sheetmusic_frontend/npm-debug.log*
+/sheetmusic_frontend/yarn-debug.log*
+/sheetmusic_frontend/yarn-error.log*
+
+# Django
+__pycache__/
+*.pyc
+db.sqlite3
