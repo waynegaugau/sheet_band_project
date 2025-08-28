@@ -4,23 +4,27 @@ import os
 from django.db import transaction
 from rest_framework import viewsets, mixins, status
 from rest_framework.decorators import action
-from rest_framework.permissions import IsAuthenticatedOrReadOnly, IsAuthenticated
+from rest_framework.permissions import IsAuthenticatedOrReadOnly, IsAuthenticated, AllowAny
 from rest_framework.response import Response
 from django.shortcuts import get_object_or_404
-from .models import Sheet, SheetVersion, Setlist, SetlistItem, CommonNote, PersonalNote, Collection
+from .models import Sheet, SheetVersion, Setlist, SetlistItem, CommonNote, PersonalNote, Collection, SetlistAccess,  CollectionItem
 from .serializers import (
     SheetSerializer, SheetVersionSerializer, SetlistSerializer,
     SetlistDetailSerializer, SetlistItemSerializer,
-    CommonNoteSerializer, PersonalNoteSerializer, RegisterSerializer, CollectionSerializer
+    CommonNoteSerializer, PersonalNoteSerializer, RegisterSerializer, CollectionSerializer, SetlistAccessSerializer
 )
 from rest_framework.views import APIView
 from rest_framework.permissions import AllowAny
 from django.conf import settings
 from django.http import HttpResponse, Http404
-
-
+from rest_framework_simplejwt.views import TokenObtainPairView
+from .serializers import MyTokenObtainPairSerializer
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import filters
+
+
+class MyTokenObtainPairView(TokenObtainPairView):
+    serializer_class = MyTokenObtainPairSerializer
 
 class CollectionViewSet(viewsets.ModelViewSet):
     queryset = Collection.objects.all()
@@ -90,6 +94,16 @@ class SheetVersionViewSet(viewsets.ModelViewSet):
         else:
             return Response(SheetVersionSerializer(version).data, status=status.HTTP_200_OK)
 
+class SetlistAccessViewSet(viewsets.ModelViewSet):
+    queryset = SetlistAccess.objects.all()
+    serializer_class = SetlistAccessSerializer
+    permission_classes = [IsAuthenticated]
+
+    def perform_create(self, serializer):
+        setlist = serializer.validated_data['setlist']
+        if setlist.created_by != self.request.user:
+            return Response({"detail": "Bạn không có quyền chia sẻ setlist này."}, status=status.HTTP_403_FORBIDDEN)
+        serializer.save()
 
 class SetlistViewSet(viewsets.ModelViewSet):
     queryset = Setlist.objects.all()
@@ -97,18 +111,37 @@ class SetlistViewSet(viewsets.ModelViewSet):
     permission_classes = [IsAuthenticated]
 
     def perform_create(self, serializer):
-        """
-        Tự động gán người dùng hiện tại làm người tạo setlist.
-        """
         serializer.save(created_by=self.request.user)
 
     def get_queryset(self):
-        """
-        Chỉ cho phép người dùng xem setlist của mình hoặc những setlist được chia sẻ.
-        """
         user = self.request.user
-        # Tạm thời chỉ cho phép xem setlist của mình
-        return Setlist.objects.filter(created_by=user).order_by('-creation_date')
+        # Hiển thị setlist của người dùng và những setlist được chia sẻ
+        my_setlists = Setlist.objects.filter(created_by=user)
+        shared_setlists = Setlist.objects.filter(access__user=user)
+        return (my_setlists | shared_setlists).distinct().order_by('-creation_date')
+
+    @action(detail=True, methods=['post'], permission_classes=[IsAuthenticated])
+    def share(self, request, pk=None):
+        setlist = self.get_object()
+        if setlist.created_by != request.user:
+            return Response({"detail": "Bạn không có quyền chia sẻ setlist này."}, status=status.HTTP_403_FORBIDDEN)
+
+        user_to_share_id = request.data.get('user_id')
+        access_level = request.data.get('access_level', 'view_only')
+
+        user_to_share = get_object_or_404(User, pk=user_to_share_id)
+
+        setlist_access, created = SetlistAccess.objects.get_or_create(
+            setlist=setlist,
+            user=user_to_share,
+            defaults={'access_level': access_level}
+        )
+        if not created:
+            setlist_access.access_level = access_level
+            setlist_access.save()
+
+        serializer = SetlistAccessSerializer(setlist_access)
+        return Response(serializer.data)
 
 
 class SetlistItemViewSet(viewsets.ModelViewSet):

@@ -1,10 +1,19 @@
 # sheets/serializers.py
 from rest_framework import serializers
-from .models import Sheet, SheetVersion, Setlist, SetlistItem, CommonNote, PersonalNote, Collection, CollectionItem
+from .models import Sheet, SheetVersion, Setlist, SetlistItem, CommonNote, PersonalNote, Collection, CollectionItem, SetlistAccess
 from django.contrib.auth.models import User
 from django.contrib.auth.password_validation import validate_password
 from rest_framework.exceptions import ValidationError
+from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
+class MyTokenObtainPairSerializer(TokenObtainPairSerializer):
+    @classmethod
+    def get_token(cls, user):
+        token = super().get_token(user)
+
+        # Thêm thông tin user vào payload
+        token['username'] = user.username  # hoặc user.get_full_name()
+        return token
 
 # Serializer cho User (chỉ hiển thị username)
 class UserSerializer(serializers.ModelSerializer):
@@ -85,12 +94,18 @@ class SetlistItemSerializer(serializers.ModelSerializer):
         model = SetlistItem
         fields = '__all__'
 
+# Serializer cho SetlistAccess
+class SetlistAccessSerializer(serializers.ModelSerializer):
+    user = UserSerializer(read_only=True)
+    class Meta:
+        model = SetlistAccess
+        fields = ('id', 'user', 'access_level')
 
 # Serializer để hiển thị chi tiết Setlist
 class SetlistDetailSerializer(serializers.ModelSerializer):
     created_by = UserSerializer(read_only=True)
     items = SetlistItemSerializer(many=True, read_only=True)
-
+    access = SetlistAccessSerializer(many=True, read_only=True)
     class Meta:
         model = Setlist
         fields = '__all__'

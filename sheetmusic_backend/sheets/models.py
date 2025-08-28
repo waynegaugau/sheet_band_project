@@ -29,11 +29,10 @@ class Sheet(models.Model):
         return self.title
 
 class SheetVersion(models.Model):
-    # ĐIỂM CẦN CHỈNH SỬA: Thêm related_name khác biệt
     original_sheet = models.ForeignKey(
         Sheet,
         on_delete=models.CASCADE,
-        related_name='versions_of_sheet', # Tên mới, khác biệt
+        related_name='versions_of_sheet',
         verbose_name="Sheet Nhạc Gốc"
     )
     owner = models.ForeignKey(
@@ -81,6 +80,40 @@ class SetlistItem(models.Model):
 
     def __str__(self):
         return f"{self.order}. {self.sheet_version.original_sheet.title}"
+
+class SetlistAccess(models.Model):
+
+    ACCESS_LEVELS = [
+        ('view_only', 'Chỉ xem'),
+        ('edit', 'Chỉnh sửa'),
+    ]
+    setlist = models.ForeignKey(
+        Setlist,
+        on_delete=models.CASCADE,
+        related_name='access',
+        verbose_name="Setlist"
+    )
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name='setlist_access',
+        verbose_name="Người dùng"
+    )
+    access_level = models.CharField(
+        max_length=10,
+        choices=ACCESS_LEVELS,
+        default='view_only',
+        verbose_name="Quyền truy cập"
+    )
+
+    class Meta:
+        verbose_name = "Quyền truy cập Setlist"
+        verbose_name_plural = "Quyền truy cập Setlist"
+        unique_together = ('setlist', 'user')
+
+    def __str__(self):
+        return f"{self.user.username} có quyền '{self.access_level}' trên setlist '{self.setlist.name}'"
+
 
 class CommonNote(models.Model):
     setlist_item = models.OneToOneField(SetlistItem, on_delete=models.CASCADE, related_name='common_note', verbose_name="Bài hát trong Setlist")
