@@ -1,0 +1,38 @@
+.sheet-list-item {
+    border-left: 0;
+    border-right: 0;
+    padding: 1rem 0;
+}
+.sheet-list-item:first-child {
+    border-top: 0;
+}
+.sheet-number {
+    font-weight: bold;
+    color: #6c757d;
+    width: 60px;
+    text-align: center;
+}
+.sheet-title {
+    font-weight: bold;
+    font-size: 1.2rem;
+    text-decoration: none;
+    color: #212529;
+}
+.sheet-title:hover {
+    color: #0d6efd;
+}
+
+.add-to-list-icon {
+    color: #ced4da;
+    cursor: pointer;
+    transition: color 0.2s ease-in-out;
+}
+
+.add-to-list-icon:hover {
+    color: #dc3545; /* Màu đỏ khi hover */
+}
+
+.sheet-list-item:hover {
+    background-color: #f8f9fa; /* Màu xám nhạt */
+    }
+
